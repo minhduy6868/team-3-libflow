@@ -1,12 +1,12 @@
-# (Tên ứng dụng)
+# 図書の貸出・返却管理アプリ（Library Lending Manager）
 
-- Nhóm: (số nhóm)
-  - Leader: (tên)
-  - FE: (tên)
-  - BE: (tên)
-- Chủ đề: (một câu)
-- Khách hàng: (khách hàng trong danh sách chủ đề)
-- Thao tác trình bày: "Bấm 〇〇 thì △△"
+- Nhóm: **Team 3（チーム 3）**
+  - **Tech Lead / FE:** グエン・ミン・ズイ（NGUYEN MINH DUY）
+  - **PM:** ヴォー・スアン・ゴック（VO XUAN NGOC）
+  - **BE / QA:** トン・タット・ミン・ヒエウ（TÔN THẤT MINH HIẾU）
+- Chủ đề: 図書館の蔵書検索・貸出・返却を1画面で管理できるWebアプリ
+- Khách hàng: 地域の図書館・図書室
+- Thao tác trình bày: 「本を検索して『借りる』ボタンを押すと『貸出中』に変わり、貸出中の本は再度借りられない。『返却』ボタンを押すと『貸出可能』に戻る」
 
 ## Cách chạy
 
