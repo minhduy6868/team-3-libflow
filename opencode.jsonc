@@ -1,0 +1,8 @@
+{
+  "instructions": [".cursor/rules/*.mdc", "AGENTS.md"],
+  "skills": [".cursor/skills"],
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "edit", "resource": "*", "effect": "ask" }
+  ]
+}
