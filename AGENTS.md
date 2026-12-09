@@ -1,0 +1,5 @@
+- mỗi lần chỉ bắt tay vào đúng một task
+- làm xong thì đối chiếu với điều kiện hoàn thành của task đó
+- thỏa điều kiện hoàn thành thì dừng. Không tự đi tiếp sang task sau
+- không thêm chức năng không được yêu cầu
+- khi đang ở branch main thì không sửa file. Hãy nhắc tạo branch làm việc trước
