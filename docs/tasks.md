@@ -74,8 +74,8 @@ GitHub Issue のラベルは PM / FE / BE を使う（`create-issues` Skill は�
 
 - Role: FE
 - Purpose: 1つ目の画面を作り、本の確認・検索と利用者の選択をできるようにする
-- What to do: `src/components/BookList.tsx`（本のタイトル、著者名、「貸出可能」「貸出中」の状態、検索欄、「借りる」ボタン）と `src/components/UserSelect.tsx`（利用者のプルダウン、初期値は未選択）を作り、「本の一覧・検索」タブに入れる。検索欄に入力すると `api.listBooks(query)` で絞り込む。貸出中の本のボタンは灰色で、クリックしても何も起きない。「借りる」ボタンを押したときの処理は Task 11 で作る。スタイルは `src/styles/*.css` に置く
-- Done when: 「本の一覧・検索」タブに本のタイトル・著者名・状態が並ぶ。検索欄にタイトルまたは著者名の一部を入れると一致する本だけが残る。利用者を選んでから別のタブに切り替えて戻っても、選んだ利用者が残っている。貸出中の本のボタンは灰色でクリックしても何も起きない。`npm run build` passes
+- What to do: `src/components/BookList.tsx`（本のタイトル、著者名、「貸出可能」「貸出中」の状態、検索欄、「借りる」ボタン）と `src/components/UserSelect.tsx`（利用者のプルダウン、初期値は未選択）を作り、「本の一覧・検索」タブに入れる。検索欄に入力すると `api.listBooks(query)` で絞り込む。貸出中の本のボタンは灰色で、クリックしても何も起きない。`listBooks` が返す状態が「延滞」の本も、一覧画面では「貸出中」と表示し、「借りる」ボタンを無効（灰色）にする（「延滞」とは表示しない）。「借りる」ボタンを押したときの処理は Task 11 で作る。スタイルは `src/styles/*.css` に置く
+- Done when: 「本の一覧・検索」タブに本のタイトル・著者名・状態が並ぶ。検索欄にタイトルまたは著者名の一部を入れると一致する本だけが残る。利用者を選んでから別のタブに切り替えて戻っても、選んだ利用者が残っている。貸出中の本のボタンは灰色でクリックしても何も起きない。デモの延滞中の本も、状態は「貸出中」と表示され（「延滞」とは表示されない）、「借りる」ボタンは灰色でクリックしても何も起きない。`npm run build` passes
 - Files touched: src/components/BookList.tsx, src/components/UserSelect.tsx, src/styles/books.css, src/App.tsx
 - Depends on: 4
 
@@ -93,7 +93,7 @@ GitHub Issue のラベルは PM / FE / BE を使う（`create-issues` Skill は�
 - Role: BE
 - Purpose: 貸出の記録と、すべての拒否条件を API 側で必ず確認する
 - What to do: `src/api/borrow.ts` の `borrowBook(userId, bookId)` を本物にして、貸出日=今日のローカル日付、返却期限=貸出日の7日後の Loan を作って localStorage に保存する。確認の順序は ①利用者が未選択 →「利用者を選択してください。」 ②本が貸出中 →「貸出中の本です。」 ③利用者に延滞中の本がある →「延滞中の本を返却してください。」 ④利用者が3冊借りている（返却済みは数えない）→「貸出上限の3冊に達しています。」。最初に該当したエラーだけを `throw new Error(...)` する。確認の関数は `src/rules.ts` に置く。API が直接呼ばれても同じ確認が必ず行われる
-- Done when: Console で次を確認できる。`api.borrowBook(null, "（貸出可能な本のID）").catch(e => console.log(e.message))` が「利用者を選択してください。」を出す。貸出中の本の ID で呼ぶと「貸出中の本です。」を出す。延滞中の利用者が貸出可能な本を借りようとすると「延滞中の本を返却してください。」を出す。延滞していない利用者が3冊借りたあとに4冊目を借りようとすると「貸出上限の3冊に達しています。」を出す。貸出中の本を延滞中の利用者が借りようとすると「貸出中の本です。」だけを出す（順序）。成功時は `api.listActiveLoans().then(console.log)` に新しい貸出（返却期限が今日の7日後）が増え、再読み込みしても残る。`npm run build` passes
+- Done when: Console で次を確認できる。`api.borrowBook(null, "（貸出可能な本のID）").catch(e => console.log(e.message))` が「利用者を選択してください。」を出す。貸出中の本の ID で呼ぶと「貸出中の本です。」を出す。延滞中の本（デモの延滞中の貸出の本）の ID で呼んでも「貸出中の本です。」を出す。延滞中の利用者が貸出可能な本を借りようとすると「延滞中の本を返却してください。」を出す。延滞していない利用者が3冊借りたあとに4冊目を借りようとすると「貸出上限の3冊に達しています。」を出す。貸出中の本を延滞中の利用者が借りようとすると「貸出中の本です。」だけを出す（順序）。成功時は `api.listActiveLoans().then(console.log)` に新しい貸出（返却期限が今日の7日後）が増え、再読み込みしても残る。`npm run build` passes
 - Files touched: src/api/borrow.ts, src/rules.ts
 - Depends on: 7
 
