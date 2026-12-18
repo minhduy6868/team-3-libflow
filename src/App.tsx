@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { BookList } from "./components/BookList";
+import { UserSelect } from "./components/UserSelect";
+import "./styles/books.css";
 import type {
   ActiveLoanView,
   BookWithStatus,
@@ -24,7 +27,7 @@ const TABS: ReadonlyArray<{ key: TabKey; label: string; description: string }> =
   {
     key: "books",
     label: "本の一覧・検索",
-    description: "蔵書の検索・利用者の選択・貸出操作を行う画面です（Task 6・11で実装予定）。",
+    description: "蔵書の検索・利用者の選択・貸出操作を行う画面です。",
   },
   {
     key: "loans",
@@ -45,19 +48,18 @@ export default function App() {
   const [activeLoans, setActiveLoans] = useState<ActiveLoanView[]>([]);
   const [overdueLoans, setOverdueLoans] = useState<OverdueLoanView[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      api.listBooks(),
       api.listUsers(),
       api.listActiveLoans(),
       api.listOverdueLoans(),
     ])
-      .then(([loadedBooks, loadedUsers, loadedActiveLoans, loadedOverdueLoans]) => {
+      .then(([loadedUsers, loadedActiveLoans, loadedOverdueLoans]) => {
         if (!active) return;
-        setBooks(loadedBooks);
         setUsers(loadedUsers);
         setActiveLoans(loadedActiveLoans);
         setOverdueLoans(loadedOverdueLoans);
@@ -73,6 +75,25 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    api
+      .listBooks(searchQuery)
+      .then((loadedBooks) => {
+        if (!active) return;
+        setBooks(loadedBooks);
+        setLoadError(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(error instanceof Error ? error.message : "書籍一覧の読み込みに失敗しました。");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [searchQuery]);
+
   const currentTab = TABS.find((tab) => tab.key === activeTab) ?? TABS[0];
   const selectedUser = users.find((user) => user.id === selectedUserId) ?? null;
 
@@ -85,7 +106,7 @@ export default function App() {
   return (
     <main
       style={{
-        maxWidth: "880px",
+        maxWidth: "920px",
         margin: "32px auto",
         padding: "0 20px",
         fontFamily: "system-ui, -apple-system, sans-serif",
@@ -143,12 +164,31 @@ export default function App() {
           backgroundColor: "#f8fafc",
         }}
       >
-        <h2 style={{ margin: "0 0 8px", fontSize: "18px" }}>{currentTab.label}</h2>
-        <p style={{ margin: "0 0 12px", fontSize: "14px", color: "#475569" }}>{currentTab.description}</p>
-        <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
-          読込済みデータ：図書 {books.length}冊 ／ 利用者 {users.length}名 ／ 貸出中 {activeLoans.length}件 ／ 延滞{" "}
-          {overdueLoans.length}件 ／ 選択中の利用者：{selectedUser ? selectedUser.name : "未選択"}
-        </p>
+        {activeTab === "books" ? (
+          <div>
+            <div className="books-toolbar">
+              <UserSelect
+                users={users}
+                selectedUserId={selectedUserId}
+                onSelectUser={setSelectedUserId}
+              />
+            </div>
+            <BookList
+              books={books}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+            />
+          </div>
+        ) : (
+          <div>
+            <h2 style={{ margin: "0 0 8px", fontSize: "18px" }}>{currentTab.label}</h2>
+            <p style={{ margin: "0 0 12px", fontSize: "14px", color: "#475569" }}>{currentTab.description}</p>
+            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+              読込済みデータ：図書 {books.length}冊 ／ 利用者 {users.length}名 ／ 貸出中 {activeLoans.length}件 ／
+              延滞 {overdueLoans.length}件 ／ 選択中の利用者：{selectedUser ? selectedUser.name : "未選択"}
+            </p>
+          </div>
+        )}
       </section>
     </main>
   );
