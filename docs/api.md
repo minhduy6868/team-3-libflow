@@ -8,7 +8,7 @@ FE と BE が共通で使う API 関数の仕様。関数名と型は `src/types
 - すべての関数は `async` で、`Promise` を返す
 - 失敗したときは `throw new Error("メッセージ")` で知らせる。FE は `Error` の `message` をそのまま画面に表示する
 - 日付は `YYYY-MM-DD` 形式の文字列（`DateString`）
-- この文書は Task 2 の版。ルールの詳細とデータ仕様は Task 10・14 で追記する
+- この文書は Task 10 の版（Task 2 の API 仕様 + 初期データと保存仕様）。ルールの詳細は Task 14 で追記する
 - 型や引数を変えるときは、FE が `src/types.ts` を PR で更新し、PM が `docs/api.md` を合わせる
 
 ## 関数の一覧
@@ -120,3 +120,66 @@ FE と BE が共通で使う API 関数の仕様。関数名と型は `src/types
 | `Loan` | `id`, `bookId`, `userId`, `borrowedAt`, `dueDate`, `returnedAt` |
 | `ActiveLoanView` | `loanId`, `bookId`, `bookTitle`, `userId`, `userName`, `borrowedAt`, `dueDate` |
 | `OverdueLoanView` | `loanId`, `bookId`, `bookTitle`, `userId`, `userName`, `dueDate`, `overdueDays` |
+
+## 初期データと保存仕様
+
+実装は `src/api/seed.ts`（初期データ）と `src/store.ts`（localStorage の読み書き）。
+
+### localStorage のキー名
+
+DevTools の Application → localStorage に、次の3つのキーで保存される。値はどれも JSON の配列。
+
+| キー | 中身 |
+| --- | --- |
+| `libflow.books` | 本（`Book`）の配列 |
+| `libflow.users` | 利用者（`User`）の配列 |
+| `libflow.loans` | 貸出記録（`Loan`）の配列 |
+
+- API 関数を呼ぶたびに localStorage から読み直す（メモリにキャッシュしない）
+
+### 初期データの書き込みと上書きしないこと
+
+- 初期データは、API 関数が最初に呼ばれたとき（初回起動時）に、まだ保存されていないキーにだけ書き込む
+- キーごとに確認する。すでにデータが保存されているキーは、初期データで上書きしない（再読み込みしても貸出記録の ID は変わらない）
+- localStorage を空にして再読み込みすると、3つのキーとも初期データが書き込まれる
+
+### 本（10冊）
+
+| ID | タイトル | 著者名 |
+| --- | --- | --- |
+| `book-1` | 星の航海日誌 | 青山 悠 |
+| `book-2` | Quiet Rivers | Mina Hale |
+| `book-3` | 砂漠の図書館 | 高瀬 蓮 |
+| `book-4` | The Clockmaker's Garden | Mina Hale |
+| `book-5` | 数学の散歩道 | 青山 悠 |
+| `book-6` | Paper Lanterns at Dusk | Tomas Reyes |
+| `book-7` | 海辺のレシピ帳 | 森川 そら |
+| `book-8` | Echoes of a Small Town | Ivy Chen |
+| `book-9` | 夜明けの地図 | 高瀬 蓮 |
+| `book-10` | The Last Orchard | Tomas Reyes |
+
+### 利用者（5人）
+
+| ID | 名前 | 会員番号 |
+| --- | --- | --- |
+| `user-1` | 田中 みお | `M-0001` |
+| `user-2` | Alex Morgan | `M-0002` |
+| `user-3` | 佐藤 健 | `M-0003` |
+| `user-4` | Priya Shah | `M-0004` |
+| `user-5` | 小林 花 | `M-0005` |
+
+### デモ貸出（2件）
+
+初回起動時の PC のローカル日付（以下「今日」）を基準に作る。日付は `YYYY-MM-DD` 形式。2件は異なる本・異なる利用者で、どちらも未返却（`returnedAt` は `null`）。返却期限は貸出日の7日後。
+
+| 種類 | 貸出記録の ID | 本 | 利用者 | 貸出日 | 返却期限 |
+| --- | --- | --- | --- | --- | --- |
+| 期限内 | `loan-1` | `book-2`（Quiet Rivers） | `user-1`（田中 みお） | 今日の2日前 | 今日の5日後 |
+| 延滞中 | `loan-2` | `book-3`（砂漠の図書館） | `user-2`（Alex Morgan） | 今日の10日前 | 今日の3日前 |
+
+- 本の貸出状況（貸出可能・貸出中・延滞）は保存しない。`Loan` から判定する
+- デモ貸出の日付は初回起動時に決まって保存される。あとから日付が進んでも、保存済みの日付は変わらない
+
+### 保存しないもの
+
+- 選択中の利用者は保存しない。FE の `App` の state だけで持つので、再読み込みすると未選択に戻る
