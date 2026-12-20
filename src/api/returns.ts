@@ -1,14 +1,24 @@
+import { getToday } from "../rules";
+import { STORAGE_KEYS, getLoans, writeList } from "../store";
 import type { Loan } from "../types";
+import { ensureSeedData } from "./seed";
 
-const MOCK_RETURNED_LOAN: Readonly<Loan> = {
-  id: "loan-1",
-  bookId: "book-2",
-  userId: "user-1",
-  borrowedAt: "2026-12-15",
-  dueDate: "2026-12-22",
-  returnedAt: "2026-12-18",
-};
+export async function returnBook(loanId: string): Promise<Loan> {
+  ensureSeedData();
+  const loans = getLoans();
 
-export async function returnBook(_loanId: string): Promise<Loan> {
-  return { ...MOCK_RETURNED_LOAN };
+  const target = loans.find((loan) => loan.id === loanId);
+  if (target === undefined) {
+    throw new Error(`貸出記録 "${loanId}" が見つかりません。`);
+  }
+  if (target.returnedAt !== null) {
+    throw new Error("すでに返却済みです。");
+  }
+
+  const returned: Loan = { ...target, returnedAt: getToday() };
+  writeList(
+    STORAGE_KEYS.loans,
+    loans.map((loan) => (loan === target ? returned : loan)),
+  );
+  return { ...returned };
 }
