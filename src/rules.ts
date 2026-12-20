@@ -1,6 +1,7 @@
-import type { Book, DateString, Loan, LoanStatus } from "./types";
+import type { Book, DateString, Loan, LoanStatus, User } from "./types";
 
 export const LOAN_TERM_DAYS = 7;
+export const MAX_ACTIVE_LOANS_PER_USER = 3;
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -96,4 +97,47 @@ export function getActiveLoans(loans: ReadonlyArray<Loan>, books: ReadonlyArray<
     activeLoans.push(loan);
   }
   return activeLoans;
+}
+
+export interface BorrowCheckInput {
+  userId: string | null;
+  bookId: string;
+  users: ReadonlyArray<User>;
+  books: ReadonlyArray<Book>;
+  /** getActiveLoans() で確認済みの未返却の貸出 */
+  activeLoans: ReadonlyArray<Loan>;
+  today?: DateString;
+}
+
+/**
+ * 貸出できるかを次の順序で確認し、最初に該当した1件だけを Error として投げる。
+ * ①利用者が未選択 ②本が貸出中 ③利用者に延滞中の本がある ④利用者が3冊借りている
+ * 存在しない利用者・本の指定は貸出ルールの対象外の不正な入力として、別のエラーにする
+ * 確認を通った場合は、貸出する利用者の ID を返す
+ */
+export function assertCanBorrow(input: BorrowCheckInput): string {
+  const { userId, bookId, users, books, activeLoans, today = getToday() } = input;
+
+  if (userId === null || userId === "") {
+    throw new Error("利用者を選択してください。");
+  }
+  if (!users.some((user) => user.id === userId)) {
+    throw new Error(`利用者 "${userId}" が見つかりません。`);
+  }
+  if (!books.some((book) => book.id === bookId)) {
+    throw new Error(`本 "${bookId}" が見つかりません。`);
+  }
+
+  if (activeLoans.some((loan) => loan.bookId === bookId)) {
+    throw new Error("貸出中の本です。");
+  }
+
+  const userLoans = activeLoans.filter((loan) => loan.userId === userId);
+  if (userLoans.some((loan) => isOverdue(loan.dueDate, today))) {
+    throw new Error("延滞中の本を返却してください。");
+  }
+  if (userLoans.length >= MAX_ACTIVE_LOANS_PER_USER) {
+    throw new Error("貸出上限の3冊に達しています。");
+  }
+  return userId;
 }
