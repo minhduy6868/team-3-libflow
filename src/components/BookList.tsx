@@ -1,12 +1,26 @@
-import type { BookWithStatus } from "../types";
+import type { BookWithStatus, DateString } from "../types";
+
+export interface BorrowedInfo {
+  bookId: string;
+  borrowedAt: DateString;
+  dueDate: DateString;
+}
 
 interface BookListProps {
   books: ReadonlyArray<BookWithStatus>;
   searchQuery: string;
+  recentBorrow: BorrowedInfo | null;
   onSearchChange: (query: string) => void;
+  onBorrow: (bookId: string) => void;
 }
 
-export function BookList({ books, searchQuery, onSearchChange }: BookListProps) {
+export function BookList({
+  books,
+  searchQuery,
+  recentBorrow,
+  onSearchChange,
+  onBorrow,
+}: BookListProps) {
   return (
     <div className="book-list-section">
       <div className="book-search-bar">
@@ -40,6 +54,8 @@ export function BookList({ books, searchQuery, onSearchChange }: BookListProps) 
               {books.map((book) => {
                 const isUnavailable = book.status === "borrowed" || book.status === "overdue";
                 const statusLabel = isUnavailable ? "貸出中" : "貸出可能";
+                const borrowInfo =
+                  recentBorrow !== null && recentBorrow.bookId === book.id ? recentBorrow : null;
 
                 return (
                   <tr key={book.id}>
@@ -53,12 +69,18 @@ export function BookList({ books, searchQuery, onSearchChange }: BookListProps) 
                       >
                         {statusLabel}
                       </span>
+                      {borrowInfo !== null ? (
+                        <span className="book-borrow-dates">
+                          貸出日：{borrowInfo.borrowedAt} ／ 返却期限：{borrowInfo.dueDate}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="book-action-col">
                       <button
                         type="button"
                         className={`book-borrow-btn ${isUnavailable ? "is-disabled" : ""}`}
                         disabled={isUnavailable}
+                        onClick={() => onBorrow(book.id)}
                       >
                         借りる
                       </button>
