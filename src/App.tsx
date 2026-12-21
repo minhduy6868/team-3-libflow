@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { BookList } from "./components/BookList";
+import type { BorrowedInfo } from "./components/BookList";
+import { MessageBanner } from "./components/MessageBanner";
+import type { BannerMessage } from "./components/MessageBanner";
 import { UserSelect } from "./components/UserSelect";
 import "./styles/books.css";
 import type {
@@ -49,31 +52,43 @@ export default function App() {
   const [overdueLoans, setOverdueLoans] = useState<OverdueLoanView[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [message, setMessage] = useState<BannerMessage | null>(null);
+  const [recentBorrow, setRecentBorrow] = useState<BorrowedInfo | null>(null);
+
+  const showError = useCallback((error: unknown, fallback: string) => {
+    setMessage({
+      kind: "error",
+      text: error instanceof Error ? error.message : fallback,
+    });
+  }, []);
+
+  const refreshLoans = useCallback(async () => {
+    const [loadedActiveLoans, loadedOverdueLoans] = await Promise.all([
+      api.listActiveLoans(),
+      api.listOverdueLoans(),
+    ]);
+    setActiveLoans(loadedActiveLoans);
+    setOverdueLoans(loadedOverdueLoans);
+  }, []);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      api.listUsers(),
-      api.listActiveLoans(),
-      api.listOverdueLoans(),
-    ])
+    Promise.all([api.listUsers(), api.listActiveLoans(), api.listOverdueLoans()])
       .then(([loadedUsers, loadedActiveLoans, loadedOverdueLoans]) => {
         if (!active) return;
         setUsers(loadedUsers);
         setActiveLoans(loadedActiveLoans);
         setOverdueLoans(loadedOverdueLoans);
-        setLoadError(null);
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setLoadError(error instanceof Error ? error.message : "データの読み込みに失敗しました。");
+        showError(error, "データの読み込みに失敗しました。");
       });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [showError]);
 
   useEffect(() => {
     let active = true;
@@ -82,17 +97,36 @@ export default function App() {
       .then((loadedBooks) => {
         if (!active) return;
         setBooks(loadedBooks);
-        setLoadError(null);
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setLoadError(error instanceof Error ? error.message : "書籍一覧の読み込みに失敗しました。");
+        showError(error, "書籍一覧の読み込みに失敗しました。");
       });
 
     return () => {
       active = false;
     };
-  }, [searchQuery]);
+  }, [searchQuery, showError]);
+
+  const handleBorrow = useCallback(
+    async (bookId: string) => {
+      setMessage(null);
+      try {
+        const loan = await api.borrowBook(selectedUserId, bookId);
+        setRecentBorrow({
+          bookId: loan.bookId,
+          borrowedAt: loan.borrowedAt,
+          dueDate: loan.dueDate,
+        });
+        const [loadedBooks] = await Promise.all([api.listBooks(searchQuery), refreshLoans()]);
+        setBooks(loadedBooks);
+      } catch (error: unknown) {
+        setRecentBorrow(null);
+        showError(error, "貸出に失敗しました。");
+      }
+    },
+    [refreshLoans, searchQuery, selectedUserId, showError],
+  );
 
   const currentTab = TABS.find((tab) => tab.key === activeTab) ?? TABS[0];
   const selectedUser = users.find((user) => user.id === selectedUserId) ?? null;
@@ -130,7 +164,10 @@ export default function App() {
             <button
               key={tab.key}
               type="button"
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => {
+                setMessage(null);
+                setActiveTab(tab.key);
+              }}
               aria-pressed={isActive}
               style={{
                 padding: "10px 16px",
@@ -149,11 +186,7 @@ export default function App() {
         })}
       </nav>
 
-      {loadError ? (
-        <p role="alert" style={{ color: "#b91c1c", fontSize: "14px" }}>
-          {loadError}
-        </p>
-      ) : null}
+      <MessageBanner message={message} />
 
       <section
         aria-label={currentTab.label}
@@ -176,7 +209,11 @@ export default function App() {
             <BookList
               books={books}
               searchQuery={searchQuery}
+              recentBorrow={recentBorrow}
               onSearchChange={setSearchQuery}
+              onBorrow={(bookId) => {
+                void handleBorrow(bookId);
+              }}
             />
           </div>
         ) : (
