@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { BookList } from "./components/BookList";
 import type { BorrowedInfo } from "./components/BookList";
+import { LoanList } from "./components/LoanList";
 import { MessageBanner } from "./components/MessageBanner";
 import type { BannerMessage } from "./components/MessageBanner";
 import { UserSelect } from "./components/UserSelect";
 import "./styles/books.css";
+import "./styles/loans.css";
 import type {
   ActiveLoanView,
   BookWithStatus,
@@ -35,7 +37,7 @@ const TABS: ReadonlyArray<{ key: TabKey; label: string; description: string }> =
   {
     key: "loans",
     label: "貸出・返却管理",
-    description: "現在貸出中の図書一覧の確認と返却処理を行う画面です（Task 12で実装予定）。",
+    description: "現在貸出中の図書一覧の確認と返却処理を行う画面です。",
   },
   {
     key: "overdue",
@@ -128,6 +130,23 @@ export default function App() {
     [refreshLoans, searchQuery, selectedUserId, showError],
   );
 
+  const handleReturn = useCallback(
+    async (loanId: string) => {
+      setMessage(null);
+      try {
+        const returnedLoan = await api.returnBook(loanId);
+        if (recentBorrow?.bookId === returnedLoan.bookId) {
+          setRecentBorrow(null);
+        }
+        const [loadedBooks] = await Promise.all([api.listBooks(searchQuery), refreshLoans()]);
+        setBooks(loadedBooks);
+      } catch (error: unknown) {
+        showError(error, "返却に失敗しました。");
+      }
+    },
+    [recentBorrow, refreshLoans, searchQuery, showError],
+  );
+
   const currentTab = TABS.find((tab) => tab.key === activeTab) ?? TABS[0];
   const selectedUser = users.find((user) => user.id === selectedUserId) ?? null;
 
@@ -216,6 +235,13 @@ export default function App() {
               }}
             />
           </div>
+        ) : activeTab === "loans" ? (
+          <LoanList
+            loans={activeLoans}
+            onReturn={(loanId) => {
+              void handleReturn(loanId);
+            }}
+          />
         ) : (
           <div>
             <h2 style={{ margin: "0 0 8px", fontSize: "18px" }}>{currentTab.label}</h2>

@@ -1,0 +1,97 @@
+.loan-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.loan-empty {
+  margin: 0;
+  padding: 24px 20px;
+  text-align: center;
+  color: #64748b;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.loan-table-wrap {
+  overflow-x: auto;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.loan-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.loan-table th,
+.loan-table td {
+  padding: 12px 14px;
+  text-align: left;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.loan-table th {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #475569;
+  background-color: #f8fafc;
+}
+
+.loan-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+.loan-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.loan-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.loan-title-cell {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.loan-date-cell {
+  font-variant-numeric: tabular-nums;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.loan-action-col {
+  text-align: right;
+  width: 110px;
+}
+
+.loan-return-btn {
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f766e;
+  background-color: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.loan-return-btn:hover {
+  background-color: #ccfbf1;
+  border-color: #5eead4;
+}
+
+.loan-return-btn:active {
+  transform: translateY(1px);
+}
+
+.loan-return-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.2);
+}
