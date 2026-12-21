@@ -5,9 +5,11 @@ import type { BorrowedInfo } from "./components/BookList";
 import { LoanList } from "./components/LoanList";
 import { MessageBanner } from "./components/MessageBanner";
 import type { BannerMessage } from "./components/MessageBanner";
+import { OverdueList } from "./components/OverdueList";
 import { UserSelect } from "./components/UserSelect";
 import "./styles/books.css";
 import "./styles/loans.css";
+import "./styles/overdue.css";
 import type {
   ActiveLoanView,
   BookWithStatus,
@@ -42,7 +44,7 @@ const TABS: ReadonlyArray<{ key: TabKey; label: string; description: string }> =
   {
     key: "overdue",
     label: "延滞リスト",
-    description: "返却期限を過ぎた図書と延滞日数を確認する画面です（Task 13で実装予定）。",
+    description: "返却期限を過ぎた図書と延滞日数を確認する画面です。",
   },
 ];
 
@@ -148,7 +150,6 @@ export default function App() {
   );
 
   const currentTab = TABS.find((tab) => tab.key === activeTab) ?? TABS[0];
-  const selectedUser = users.find((user) => user.id === selectedUserId) ?? null;
 
   const tabCounts: Record<TabKey, number> = {
     books: books.length,
@@ -243,14 +244,7 @@ export default function App() {
             }}
           />
         ) : (
-          <div>
-            <h2 style={{ margin: "0 0 8px", fontSize: "18px" }}>{currentTab.label}</h2>
-            <p style={{ margin: "0 0 12px", fontSize: "14px", color: "#475569" }}>{currentTab.description}</p>
-            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
-              読込済みデータ：図書 {books.length}冊 ／ 利用者 {users.length}名 ／ 貸出中 {activeLoans.length}件 ／
-              延滞 {overdueLoans.length}件 ／ 選択中の利用者：{selectedUser ? selectedUser.name : "未選択"}
-            </p>
-          </div>
+          <OverdueList loans={overdueLoans} />
         )}
       </section>
     </main>
