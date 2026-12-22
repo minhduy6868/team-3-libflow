@@ -58,6 +58,149 @@ Ghi chú:
 - Chuyển tab rồi quay lại thì người dùng đã chọn vẫn được giữ. Tải lại trang (F5) thì lựa chọn người dùng bị xóa, nhưng bản ghi mượn vẫn còn.
 - Nếu bấm 「借りる」 khi chưa chọn người dùng sẽ hiện 「利用者を選択してください。」. Với 砂漠の図書館 và Alex Morgan (đang quá hạn), tab **「延滞リスト」** hiển thị hạn trả và số ngày quá hạn. Số ngày quá hạn thay đổi theo ngày chạy và hạn trả, nên "3 ngày" chỉ là ví dụ khi vừa khởi tạo dữ liệu ban đầu (mượn 10 ngày trước → hạn trả là 3 ngày trước ngày hôm nay). Nếu dữ liệu đã được tạo từ những ngày trước thì số ngày sẽ lớn hơn.
 
+## Kết quả kiểm tra hoạt động（動作確認結果）
+
+Người kiểm tra: Võ Xuân Ngọc（PM）(Task 16). Chỉ ghi lại kết quả, **không sửa `src/`**. Mục nào chưa kiểm tra thì không ghi OK (BE/QA kiểm tra lại độc lập ở phần "Danh sách kiểm tra gửi BE / QA" bên dưới).
+
+**Môi trường kiểm tra**
+
+- Ngày giờ của máy: 2026-12-21 (múi giờ GMT+7). `npm run dev` (Vite 8.4.1), trình duyệt tích hợp của OpenCode (Chromium)
+- Dùng cổng chưa từng dùng `http://localhost:47213` (origin riêng nên không ảnh hưởng `localStorage` của các cổng khác như 5173). Trước khi mở app đã xác nhận `localStorage.length === 0`
+- Cổng 5199 từng được dùng trong lần kiểm tra trước (còn sót `libflow.*` và `other.app.key`), nên đã **bỏ** cổng đó và không dùng lại
+- Dữ liệu thử được tạo bằng thao tác trên giao diện, `window.api` (chỉ có khi `npm run dev`) và sửa trực tiếp `localStorage` của origin thử nghiệm (chỉ để tạo các khoản mượn có hạn trả khác nhau). Sau khi kiểm tra đã dừng dev server
+- Đồng hồ của máy không thay đổi được, nên việc "qua nửa đêm" được kiểm tra bằng cách thay `Date` trong trang thành 22/12 00:30 giờ địa phương (= 21/12 17:30 UTC). Mục này ghi chú "Date thay thế"
+
+**Tổng kết:** 52 mục. OK: 50, NG: 2 (cùng một nguyên nhân: danh sách ở tab cũ không được cập nhật khi thao tác ở tab khác, xem "Mục NG"). `npm run build` chạy qua không có lỗi.
+
+### 1. Khởi động lần đầu và dữ liệu
+
+| # | Hạng mục | Cách kiểm tra | Kết quả thực tế | Kết quả |
+|---|---|---|---|---|
+| 1 | Khởi động lần đầu khi `localStorage` trống | Mở origin mới (length = 0) rồi mở app | Tự tạo 3 khóa `libflow.books` / `libflow.users` / `libflow.loans`, không có lỗi trong console | OK |
+| 2 | Dữ liệu ban đầu: 10 sách | Xem `localStorage` và danh sách | 10 sách, tab hiển thị `本の一覧・検索 (10)` | OK |
+| 3 | Dữ liệu ban đầu: 5 người dùng | Xem ô 「利用者」 | 5 người (M-0001 đến M-0005) | OK |
+| 4 | Dữ liệu ban đầu: 2 khoản mượn, 1 khoản quá hạn | Xem tab 「貸出・返却管理」 và 「延滞リスト」 | 貸出・返却管理 có 2 dòng (`Quiet Rivers` / 田中 みお, `砂漠の図書館` / Alex Morgan), 延滞リスト có 1 dòng (`砂漠の図書館`, hạn 2026-12-18, 3日延滞). 2 khoản dùng sách và người khác nhau | OK |
+| 5 | Ngày của dữ liệu mẫu theo ngày hiện tại | Xem `borrowedAt` / `dueDate` | Mượn 2 ngày trước (hạn +5 ngày) và 10 ngày trước (hạn 3 ngày trước), tính theo ngày local | OK |
+| 6 | Giữ dữ liệu sau khi tải lại | Mượn `星の航海日誌` → F5 | Khoản mượn còn nguyên, `localStorage` không đổi, `星の航海日誌` vẫn là 「貸出中」, dữ liệu mẫu không bị ghi đè hay nhân đôi | OK |
+| 7 | Lựa chọn người dùng sau khi tải lại | F5 sau khi chọn 佐藤 健 | Quay về 「利用者を選択してください」 (đúng yêu cầu: không cần giữ) | OK |
+| 8 | Lệnh xóa 3 khóa trong README | Chạy lệnh ở phần "Chuẩn bị" rồi F5 | Chỉ xóa 3 khóa của LibFlow (`other.app.key` vẫn còn), F5 tạo lại 10 sách / 5 người / 2 khoản mượn | OK |
+
+### 2. Rules
+
+| # | Hạng mục | Cách kiểm tra | Kết quả thực tế | Kết quả |
+|---|---|---|---|---|
+| R1 | Ngày mượn = ngày local lúc bấm nút | Bấm 「借りる」 (ngày thật 2026-12-21). Gọi `borrowBook` với `Date` thay thế (22/12 00:30 local, 21/12 UTC) | `borrowedAt` = `2026-12-21`; với `Date` thay thế là `2026-12-22` (theo ngày local, không phải UTC) | OK |
+| R2 | Thời hạn 7 ngày | Xem `dueDate` | 12-21 → 12-28, `Date` thay thế 12-22 → 12-29 | OK |
+| R3 | Quá hạn tính theo ngày, không theo giờ | `Date` thay thế 00:30 ngày 22/12, hạn 21/12 | `The Last Orchard` (hạn 12-21) bị tính 1日延滞 dù mới 00:30. Ngày thật 17:16 cùng hạn thì không quá hạn | OK (Date thay thế) |
+| R4 | Tối đa 3 cuốn | 佐藤 健 mượn cuốn thứ 4 | Từ chối với 「貸出上限の3冊に達しています。」, số khoản mượn giữ nguyên là 3 | OK |
+| R5 | Hiển thị trạng thái | Xem danh sách sách | Chỉ có 「貸出可能」 / 「貸出中」. Sách quá hạn (`砂漠の図書館`) cũng hiện 「貸出中」, thông tin quá hạn chỉ ở 「延滞リスト」 | OK |
+| R6 | Không mượn trùng (kể cả sách quá hạn) | Nút của sách đang mượn / quá hạn. `api.borrowBook` với book-1 / book-2 / book-3 | Nút bị `disabled` (màu xám), bấm không có gì xảy ra. API trả 「貸出中の本です。」 cho cả 3 trường hợp, số khoản mượn không đổi | OK |
+| R7 | Ngày hạn trả chưa phải quá hạn | Sửa `dueDate` = hôm nay / ngày mai | Không có trong 延滞リスト, sách hiện 「貸出中」, người đó vẫn mượn được | OK |
+| R8 | Quá hạn từ ngày hôm sau | Sửa `dueDate` = hôm qua | Xuất hiện trong 延滞リスト với 「1日延滞」, người đó không mượn được | OK |
+| R9 | Người có sách quá hạn không mượn được | Alex Morgan (quá hạn) bấm 「借りる」 | 「延滞中の本を返却してください。」, không có khoản mượn mới | OK |
+| R10 | Chưa chọn người dùng thì không mượn được | Bấm 「借りる」 khi chưa chọn | 「利用者を選択してください。」, không có khoản mượn mới | OK |
+| R11 | Thứ tự ① chưa chọn người dùng > ② sách đang mượn | `borrowBook(null, "book-1")` / `("", "book-3")` / `(null, "book-10")` | Cả 3 đều 「利用者を選択してください。」 (chỉ 1 thông báo) | OK |
+| R12 | Thứ tự ② sách đang mượn > ③ có sách quá hạn | user-2 (quá hạn) mượn book-1 (đang mượn) và book-3 (sách quá hạn của chính mình) | Cả 2 đều 「貸出中の本です。」 | OK |
+| R13 | Thứ tự ② sách đang mượn > ④ đủ 3 cuốn | user-3 (đủ 3 cuốn) mượn book-1 (của mình) và book-2 (của người khác) | Cả 2 đều 「貸出中の本です。」 | OK |
+| R14 | Thứ tự ③ có sách quá hạn > ④ đủ 3 cuốn | user-5 có 3 cuốn trong đó 1 quá hạn, mượn sách còn trống: bấm trên giao diện và `api` | Cả 2 đều 「延滞中の本を返却してください。」. Chỉ đủ 3 cuốn (không quá hạn) thì 「貸出上限の3冊に達しています。」 (xem R4) | OK |
+| R15 | Không mượn được 2 lần cùng một khoản | `returnBook("loan-2")` khi đã trả | 「すでに返却済みです。」, nội dung `libflow.loans` không đổi | OK |
+| R16 | Sau khi trả có thể mượn lại | Trả `砂漠の図書館` (quá hạn) → Alex Morgan mượn lại | Sách về 「貸出可能」, 延滞リスト giảm còn 0 dòng của Alex, mượn lại thành công (hiện hạn trả mới) | OK |
+| R17 | Hiển thị lý do khi không mượn/trả được | Cả 5 thông báo trong 「エラーメッセージ一覧」 | 「利用者を選択してください。」「延滞中の本を返却してください。」「貸出上限の3冊に達しています。」 hiện trên giao diện khi bấm nút. 「貸出中の本です。」「すでに返却済みです。」 hiện trên giao diện ở thử nghiệm 2 tab (mục NG-1, NG-2) | OK |
+| R18 | Số ngày quá hạn: hôm sau hạn là ngày thứ 1 | Hạn 12-20 / 12-19 / 12-18 / 12-14 (hôm nay 12-21) | 1日 / 2日 / 3日 / 7日延滞 | OK |
+
+### 3. Interactions
+
+| # | Hạng mục | Cách kiểm tra | Kết quả thực tế | Kết quả |
+|---|---|---|---|---|
+| I1 | Tìm theo tên sách hoặc tác giả | Nhập `青山`, `星の航海日誌`, `Mina`, `mina hale`, `高瀬`, `海辺`, `zzz` | Hiển thị đúng các sách khớp (không phân biệt hoa thường), `zzz` hiện 「該当する本が見つかりません。」 | OK |
+| I2 | Chọn người dùng và mượn sách còn trống | Chọn 佐藤 健 → 「借りる」 ở `星の航海日誌` | Tạo khoản mượn, sách thành 「貸出中」 | OK |
+| I3 | Hiển thị ngày mượn và hạn trả | Xem dòng vừa mượn | 「貸出日：2026-12-21 ／ 返却期限：2026-12-28」 | OK |
+| I4 | Trả sách ở 貸出・返却管理 | Bấm 「返却」 ở `星の航海日誌` | Dòng biến mất, `returnedAt` được ghi, sách về 「貸出可能」 | OK |
+| I5 | Sách quá hạn hiện ở 延滞リスト | Xem tab 「延滞リスト」 | Có sách, người dùng, hạn trả, số ngày quá hạn | OK |
+| I6 | Nút mượn của sách đang mượn màu xám, bấm không có gì | Bấm bằng chuột và `click()` trong DOM | Màu xám (`disabled`), không có khoản mượn mới và không có thông báo | OK |
+| I7 | Sách quá hạn cũng hiện 「貸出中」, nút xám | Xem `砂漠の図書館` | 「貸出中」, nút xám, bấm không có gì | OK |
+| I8 | Gọi API trực tiếp cho sách đang mượn | `await window.api.borrowBook("user-3", "book-1")` | Lỗi 「貸出中の本です。」, không có khoản mượn mới | OK |
+| I9 | Không chọn người dùng mà bấm mượn | Bấm 「借りる」 | 「利用者を選択してください。」 | OK |
+| I10 | Người đủ 3 cuốn / người có sách quá hạn bấm mượn | 佐藤 健 (3 cuốn), Alex Morgan (quá hạn) | Lần lượt 「貸出上限の3冊に達しています。」 / 「延滞中の本を返却してください。」 | OK |
+| I11 | Nhiều điều kiện từ chối thì chỉ hiện thông báo đầu tiên | Xem R11 đến R14 | Chỉ hiện 1 thông báo theo đúng thứ tự | OK |
+| I12 | Trả lại khoản đã trả | `returnBook` cho khoản đã trả | 「すでに返却済みです。」, dữ liệu không đổi. Trên giao diện, dòng đã trả biến mất nên chỉ gặp thông báo này ở tab cũ (NG-1) | OK |
+| I13 | Chuyển tab rồi quay lại vẫn giữ người dùng đã chọn | 本の一覧 → 延滞リスト → 本の一覧 (cũng ở 貸出・返却管理) | Vẫn là 佐藤 健（M-0003） | OK |
+| I14 | Tải lại thì lựa chọn người dùng không cần giữ, khoản mượn vẫn còn | F5 | Lựa chọn bị xóa, khoản mượn còn nguyên | OK |
+| I15 | Lần đầu hiện 2 khoản mẫu ở 貸出・返却管理 và 延滞リスト | Xem mục 4 ở bảng 1 | 2 khoản ở 貸出・返却管理, 1 khoản ở 延滞リスト | OK |
+| I16 | Từ lần thứ 2 dùng dữ liệu đã lưu, không bị ghi đè | F5 nhiều lần, xóa 3 khóa rồi F5 | Dữ liệu đã lưu được giữ. Chỉ khi xóa khóa mới tạo lại dữ liệu mẫu | OK |
+
+### 4. 8 thao tác trình bày (đúng thứ tự trong "Các bước demo")
+
+Bắt đầu từ dữ liệu ban đầu (sau khi xóa 3 khóa), dùng `星の航海日誌` và 佐藤 健（M-0003）.
+
+| # | Thao tác | Kết quả thực tế | Kết quả |
+|---|---|---|---|
+| 1 | Tìm sách | Nhập `青山` ra 2 cuốn (`星の航海日誌`, `数学の散歩道`), nhập `星の航海日誌` ra 1 cuốn 「貸出可能」 | OK |
+| 2 | Chọn người dùng | Chọn được `佐藤 健（M-0003）` | OK |
+| 3 | Bấm nút mượn | Mượn thành công, không có thông báo lỗi | OK |
+| 4 | Hiển thị hạn trả | 「貸出日：2026-12-21 ／ 返却期限：2026-12-28」 | OK |
+| 5 | Trạng thái thành 「貸出中」 | Đổi thành 「貸出中」, nút xám, tab 貸出・返却管理 từ 2 lên 3 | OK |
+| 6 | Không mượn trùng | Bấm nút xám không có gì xảy ra. `window.api.borrowBook("user-3", "book-1")` → 「貸出中の本です。」 | OK |
+| 7 | Trả sách | Ở 貸出・返却管理 bấm 「返却」: dòng biến mất, tab giảm từ 3 xuống 2 | OK |
+| 8 | Trạng thái về 「貸出可能」 | Quay lại 本の一覧・検索: 「貸出可能」, nút 「借りる」 bấm được | OK |
+
+### 5. Kiểm tra lại: trả sách ở nhiều tab thì danh sách ở tab cũ không được cập nhật
+
+Lỗi đã phát hiện ở lần review trước. Lần này vẫn **chưa được sửa**. Dữ liệu không bị hỏng (API từ chối đúng), nhưng màn hình hiển thị sai.
+
+| # | Hạng mục | Kết quả thực tế | Kết quả |
+|---|---|---|---|
+| NG-1 | Tab B trả sách → danh sách 貸出・返却管理 ở tab A (không tải lại) | Tab A vẫn hiện dòng `Quiet Rivers` với nút 「返却」 và số 「貸出・返却管理 (10)」 dù thực tế đã trả. Bấm 「返却」 ở tab A chỉ hiện 「すでに返却済みです。」, dòng không biến mất. Chuyển tab rồi quay lại vẫn còn dòng đó | NG |
+| NG-2 | Tab B mượn sách → danh sách sách ở tab A | Tab A vẫn hiện `Quiet Rivers` là 「貸出可能」 với nút bấm được. Bấm thì hiện 「貸出中の本です。」 nhưng danh sách vẫn 「貸出可能」, số 「貸出・返却管理 (9)」 cũng không cập nhật (thực tế 10) | NG |
+
+### Mục NG và đề xuất Issue
+
+**NG-1 / NG-2: danh sách ở tab cũ không được cập nhật**
+
+- Nội dung: `App.tsx` chỉ tải lại danh sách sau khi mượn/trả **thành công**. Khi lỗi (ví dụ 「すでに返却済みです。」 「貸出中の本です。」) hoặc khi chuyển tab / quay lại cửa sổ thì không tải lại, nên tab cũ giữ trạng thái cũ và bấm lại sẽ lặp lại cùng một lỗi. Không có xử lý nào theo dõi thay đổi từ tab khác (không có `storage`, `focus`, `visibilitychange`)
+- Cách tái hiện (NG-1):
+  1. Mở `npm run dev` ở 2 tab trình duyệt cùng origin (tab A, tab B). Ở tab A mở 「貸出・返却管理」
+  2. Ở tab B mở 「貸出・返却管理」 và bấm 「返却」 ở `Quiet Rivers`
+  3. Quay lại tab A (không tải lại) và bấm 「返却」 ở `Quiet Rivers`
+  4. Kết quả: hiện 「すでに返却済みです。」 nhưng dòng vẫn còn. Chuyển tab rồi quay lại vẫn còn. Mong đợi: dòng biến mất
+- Cách tái hiện (NG-2):
+  1. Ở tab A (đã tải lại) chọn 田中 みお, xác nhận `Quiet Rivers` là 「貸出可能」 (sau khi đã trả)
+  2. Ở tab B chọn Priya Shah và mượn `Quiet Rivers`
+  3. Ở tab A bấm 「借りる」 của `Quiet Rivers`
+  4. Kết quả: hiện 「貸出中の本です。」 nhưng sách vẫn 「貸出可能」 và nút bấm được. Mong đợi: sách chuyển sang 「貸出中」 và nút xám
+- Phạm vi: file của FE (`src/App.tsx`). API (BE) đã từ chối đúng nên không cần sửa
+- Đề xuất Issue (chưa tạo, đợi Leader quyết định):
+  - `[FE] Tải lại danh sách khi mượn/trả bị lỗi` (gọi `listBooks` / `refreshLoans` trong `catch` của `handleBorrow` / `handleReturn`)
+  - `[FE] Tải lại danh sách khi chuyển tab và khi quay lại cửa sổ` (FE không đọc `localStorage` trực tiếp, nên tải lại qua `src/api/` khi chuyển tab / `focus` / `visibilitychange`)
+
+**Quan sát (không tính NG, không có trong yêu cầu)**
+
+- Con số trên tab 「本の一覧・検索 (n)」 là số sách sau khi lọc (ví dụ tìm `星の航海日誌` thì hiện `(1)`), không phải tổng số sách. Nếu muốn luôn hiện tổng thì cần làm rõ yêu cầu
+- `returnBook` với ID không tồn tại trả về thông báo ngoài danh sách (「貸出記録 "loan-999" が見つかりません。」). Giao diện không tạo được trường hợp này
+
+### Danh sách kiểm tra gửi BE / QA (kiểm tra lại độc lập)
+
+Dùng cổng chưa từng dùng (ví dụ `npx vite --port 47213 --strictPort`) để không ảnh hưởng `localStorage` của các cổng khác. Trước khi mở app, xác nhận `localStorage.length === 0`. Không dùng `localStorage.clear()`. Ghi kết quả vào cột cuối, chưa kiểm tra thì để trống (không ghi OK).
+
+| # | Hạng mục cần kiểm tra | Cách kiểm tra | OK / NG (BE) |
+|---|---|---|---|
+| Q1 | Khởi động lần đầu khi `localStorage` trống | Mở app trên origin trống: 3 khóa `libflow.*`, không có lỗi console | |
+| Q2 | Dữ liệu ban đầu | 10 sách, 5 người dùng, 2 khoản mượn (1 quá hạn 3 ngày, 1 còn hạn), 2 khoản hiện ở 貸出・返却管理 và 延滞リスト | |
+| Q3 | Giữ dữ liệu sau khi tải lại | Mượn 1 cuốn → F5: khoản mượn còn, lựa chọn người dùng bị xóa | |
+| Q4 | Mượn trùng bị từ chối | Nút xám + `await window.api.borrowBook("user-3","book-1")` (đang mượn) và `("user-3","book-3")` (quá hạn) → 「貸出中の本です。」 | |
+| Q5 | 4 điều kiện từ chối và thứ tự | ① không chọn người dùng ② sách đang mượn ③ có sách quá hạn ④ đủ 3 cuốn. Thử các cặp ①>②, ②>③, ②>④, ③>④: chỉ hiện 1 thông báo đầu tiên | |
+| Q6 | Ngày hạn trả và ngày hôm sau | Sửa `dueDate` trong `libflow.loans` = hôm nay (không quá hạn, vẫn mượn được) và = hôm qua (1日延滞, không mượn được) | |
+| Q7 | Tính số ngày quá hạn | Hạn = 1 / 2 / 3 / 7 ngày trước → 1日 / 2日 / 3日 / 7日延滞 | |
+| Q8 | Trả sách 2 lần bị từ chối | `await window.api.returnBook("loan-2")` sau khi đã trả → 「すでに返却済みです。」, `libflow.loans` không đổi | |
+| Q9 | Giữ lựa chọn người dùng | Chọn người dùng → 延滞リスト → 本の一覧・検索: vẫn giữ | |
+| Q10 | 8 bước demo trong README | Làm đúng thứ tự (xóa 3 khóa bằng lệnh trong README trước khi bắt đầu) | |
+| Q11 | Ngày mượn và hạn 7 ngày | `borrowedAt` = ngày local, `dueDate` = +7 ngày | |
+| Q12 | Giới hạn 3 cuốn | Cuốn thứ 4 → 「貸出上限の3冊に達しています。」 | |
+| Q13 | Tìm kiếm | Theo tên sách, tên tác giả, không phân biệt hoa thường, không có kết quả | |
+| Q14 | Trạng thái và nút | Sách quá hạn cũng hiện 「貸出中」, nút xám bấm không có gì | |
+| Q15 | Kiểm tra lại lỗi nhiều tab (NG-1, NG-2) | Làm theo cách tái hiện ở phần "Mục NG", ghi lại đã sửa chưa | |
+| Q16 | `npm run build` | Chạy qua không có lỗi | |
+
 ## Vai trò và file phụ trách (theo phân công Discord)
 
 Ứng dụng dùng React + TypeScript (Vite). Mỗi thành viên phụ trách rõ phạm vi file để tránh conflict khi làm song song:
