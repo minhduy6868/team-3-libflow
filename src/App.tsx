@@ -7,6 +7,7 @@ import { MessageBanner } from "./components/MessageBanner";
 import type { BannerMessage } from "./components/MessageBanner";
 import { OverdueList } from "./components/OverdueList";
 import { UserSelect } from "./components/UserSelect";
+import "./styles/app.css";
 import "./styles/books.css";
 import "./styles/loans.css";
 import "./styles/overdue.css";
@@ -195,32 +196,43 @@ export default function App() {
   };
 
   return (
-    <main
-      style={{
-        maxWidth: "920px",
-        margin: "32px auto",
-        padding: "0 20px",
-        fontFamily: "system-ui, -apple-system, sans-serif",
-        color: "#1e293b",
-      }}
-    >
-      <header style={{ marginBottom: "24px", borderBottom: "1px solid #e2e8f0", paddingBottom: "16px" }}>
-        <h1 style={{ margin: "0 0 6px", fontSize: "24px" }}>LibFlow — 図書の貸出・返却管理システム</h1>
-        <p style={{ margin: 0, fontSize: "14px", color: "#64748b" }}>
-          蔵書の検索・貸出・返却・延滞管理を1画面で管理します
-        </p>
+    <main className="app-shell">
+      <header className="app-header">
+        <div className="app-brand">
+          <span className="app-brand-mark" aria-hidden="true">
+            LF
+          </span>
+          <div>
+            <h1 className="app-title">LibFlow — 図書の貸出・返却管理システム</h1>
+            <p className="app-subtitle">蔵書の検索・貸出・返却・延滞管理を1画面で管理します</p>
+          </div>
+        </div>
+        <div className="app-summary" aria-label="蔵書サマリー">
+          <div className="app-stat">
+            <span className="app-stat-label">蔵書数</span>
+            <span className="app-stat-value">{books.length}</span>
+          </div>
+          <div className="app-stat">
+            <span className="app-stat-label">貸出中</span>
+            <span className="app-stat-value">{activeLoans.length}</span>
+          </div>
+          <div className={`app-stat${overdueLoans.length > 0 ? " app-stat-overdue" : ""}`}>
+            <span className="app-stat-label">延滞</span>
+            <span className="app-stat-value">{overdueLoans.length}</span>
+          </div>
+        </div>
       </header>
 
-      <nav
-        aria-label="メインタブ"
-        style={{ display: "flex", gap: "8px", marginBottom: "20px", flexWrap: "wrap" }}
-      >
+      <nav className="app-nav" aria-label="メインタブ">
         {TABS.map((tab) => {
           const isActive = tab.key === activeTab;
+          const count = tabCounts[tab.key];
+          const isOverdueAlert = tab.key === "overdue" && count > 0;
           return (
             <button
               key={tab.key}
               type="button"
+              className={`app-tab-btn${isActive ? " is-active" : ""}`}
               onClick={() => {
                 setMessage(null);
                 setActiveTab(tab.key);
@@ -229,18 +241,9 @@ export default function App() {
                 });
               }}
               aria-pressed={isActive}
-              style={{
-                padding: "10px 16px",
-                fontSize: "14px",
-                fontWeight: isActive ? 700 : 500,
-                borderRadius: "8px",
-                border: isActive ? "1px solid #0f766e" : "1px solid #cbd5e1",
-                backgroundColor: isActive ? "#0f766e" : "#ffffff",
-                color: isActive ? "#ffffff" : "#334155",
-                cursor: "pointer",
-              }}
             >
-              {tab.label} ({tabCounts[tab.key]})
+              <span>{tab.label}</span>
+              <span className={`app-tab-count${isOverdueAlert ? " is-alert" : ""}`}>{count}</span>
             </button>
           );
         })}
@@ -248,15 +251,11 @@ export default function App() {
 
       <MessageBanner message={message} />
 
-      <section
-        aria-label={currentTab.label}
-        style={{
-          padding: "24px",
-          borderRadius: "10px",
-          border: "1px solid #e2e8f0",
-          backgroundColor: "#f8fafc",
-        }}
-      >
+      <section className="app-panel" aria-label={currentTab.label}>
+        <div className="app-panel-header">
+          <h2 className="app-panel-title">{currentTab.label}</h2>
+          <p className="app-panel-desc">{currentTab.description}</p>
+        </div>
         {activeTab === "books" ? (
           <div>
             <div className="books-toolbar">
