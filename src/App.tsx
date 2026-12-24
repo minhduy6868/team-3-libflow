@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { BookList } from "./components/BookList";
 import type { BorrowedInfo } from "./components/BookList";
@@ -58,6 +58,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [message, setMessage] = useState<BannerMessage | null>(null);
   const [recentBorrow, setRecentBorrow] = useState<BorrowedInfo | null>(null);
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
 
   const showError = useCallback((error: unknown, fallback: string) => {
     setMessage({
@@ -66,13 +68,18 @@ export default function App() {
     });
   }, []);
 
-  const refreshLoans = useCallback(async () => {
-    const [loadedActiveLoans, loadedOverdueLoans] = await Promise.all([
+  const refreshAll = useCallback(async () => {
+    const [loadedBooks, loadedActiveLoans, loadedOverdueLoans] = await Promise.all([
+      api.listBooks(searchQueryRef.current),
       api.listActiveLoans(),
       api.listOverdueLoans(),
     ]);
+    setBooks(loadedBooks);
     setActiveLoans(loadedActiveLoans);
     setOverdueLoans(loadedOverdueLoans);
+    setRecentBorrow((prev) =>
+      prev && !loadedActiveLoans.some((loan) => loan.bookId === prev.bookId) ? null : prev,
+    );
   }, []);
 
   useEffect(() => {
@@ -112,6 +119,36 @@ export default function App() {
     };
   }, [searchQuery, showError]);
 
+  useEffect(() => {
+    const syncLatest = () => {
+      refreshAll().catch((error: unknown) => {
+        showError(error, "データの同期に失敗しました。");
+      });
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.storageArea === window.localStorage) {
+        syncLatest();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        syncLatest();
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("focus", syncLatest);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("focus", syncLatest);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [refreshAll, showError]);
+
   const handleBorrow = useCallback(
     async (bookId: string) => {
       setMessage(null);
@@ -122,14 +159,14 @@ export default function App() {
           borrowedAt: loan.borrowedAt,
           dueDate: loan.dueDate,
         });
-        const [loadedBooks] = await Promise.all([api.listBooks(searchQuery), refreshLoans()]);
-        setBooks(loadedBooks);
+        await refreshAll();
       } catch (error: unknown) {
         setRecentBorrow(null);
         showError(error, "貸出に失敗しました。");
+        await refreshAll().catch(() => {});
       }
     },
-    [refreshLoans, searchQuery, selectedUserId, showError],
+    [refreshAll, selectedUserId, showError],
   );
 
   const handleReturn = useCallback(
@@ -140,13 +177,13 @@ export default function App() {
         if (recentBorrow?.bookId === returnedLoan.bookId) {
           setRecentBorrow(null);
         }
-        const [loadedBooks] = await Promise.all([api.listBooks(searchQuery), refreshLoans()]);
-        setBooks(loadedBooks);
+        await refreshAll();
       } catch (error: unknown) {
         showError(error, "返却に失敗しました。");
+        await refreshAll().catch(() => {});
       }
     },
-    [recentBorrow, refreshLoans, searchQuery, showError],
+    [recentBorrow, refreshAll, showError],
   );
 
   const currentTab = TABS.find((tab) => tab.key === activeTab) ?? TABS[0];
@@ -187,6 +224,9 @@ export default function App() {
               onClick={() => {
                 setMessage(null);
                 setActiveTab(tab.key);
+                void refreshAll().catch((error: unknown) => {
+                  showError(error, "データの同期に失敗しました。");
+                });
               }}
               aria-pressed={isActive}
               style={{
