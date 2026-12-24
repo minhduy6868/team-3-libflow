@@ -52,6 +52,7 @@ const TABS: ReadonlyArray<{ key: TabKey; label: string; description: string }> =
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>("books");
   const [books, setBooks] = useState<BookWithStatus[]>([]);
+  const [totalBooksCount, setTotalBooksCount] = useState<number>(0);
   const [users, setUsers] = useState<User[]>([]);
   const [activeLoans, setActiveLoans] = useState<ActiveLoanView[]>([]);
   const [overdueLoans, setOverdueLoans] = useState<OverdueLoanView[]>([]);
@@ -70,12 +71,14 @@ export default function App() {
   }, []);
 
   const refreshAll = useCallback(async () => {
-    const [loadedBooks, loadedActiveLoans, loadedOverdueLoans] = await Promise.all([
+    const [loadedBooks, allBooks, loadedActiveLoans, loadedOverdueLoans] = await Promise.all([
       api.listBooks(searchQueryRef.current),
+      api.listBooks(),
       api.listActiveLoans(),
       api.listOverdueLoans(),
     ]);
     setBooks(loadedBooks);
+    setTotalBooksCount(allBooks.length);
     setActiveLoans(loadedActiveLoans);
     setOverdueLoans(loadedOverdueLoans);
     setRecentBorrow((prev) =>
@@ -85,9 +88,10 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.listUsers(), api.listActiveLoans(), api.listOverdueLoans()])
-      .then(([loadedUsers, loadedActiveLoans, loadedOverdueLoans]) => {
+    Promise.all([api.listBooks(), api.listUsers(), api.listActiveLoans(), api.listOverdueLoans()])
+      .then(([allBooks, loadedUsers, loadedActiveLoans, loadedOverdueLoans]) => {
         if (!active) return;
+        setTotalBooksCount(allBooks.length);
         setUsers(loadedUsers);
         setActiveLoans(loadedActiveLoans);
         setOverdueLoans(loadedOverdueLoans);
@@ -210,7 +214,7 @@ export default function App() {
         <div className="app-summary" aria-label="蔵書サマリー">
           <div className="app-stat">
             <span className="app-stat-label">蔵書数</span>
-            <span className="app-stat-value">{books.length}</span>
+            <span className="app-stat-value">{totalBooksCount}</span>
           </div>
           <div className="app-stat">
             <span className="app-stat-label">貸出中</span>
