@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { BookList } from "./components/BookList";
 import type { BorrowedInfo } from "./components/BookList";
@@ -7,6 +7,7 @@ import { MessageBanner } from "./components/MessageBanner";
 import type { BannerMessage } from "./components/MessageBanner";
 import { OverdueList } from "./components/OverdueList";
 import { UserSelect } from "./components/UserSelect";
+import "./styles/app.css";
 import "./styles/books.css";
 import "./styles/loans.css";
 import "./styles/overdue.css";
@@ -51,6 +52,7 @@ const TABS: ReadonlyArray<{ key: TabKey; label: string; description: string }> =
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>("books");
   const [books, setBooks] = useState<BookWithStatus[]>([]);
+  const [totalBooksCount, setTotalBooksCount] = useState<number>(0);
   const [users, setUsers] = useState<User[]>([]);
   const [activeLoans, setActiveLoans] = useState<ActiveLoanView[]>([]);
   const [overdueLoans, setOverdueLoans] = useState<OverdueLoanView[]>([]);
@@ -58,6 +60,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [message, setMessage] = useState<BannerMessage | null>(null);
   const [recentBorrow, setRecentBorrow] = useState<BorrowedInfo | null>(null);
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
 
   const showError = useCallback((error: unknown, fallback: string) => {
     setMessage({
@@ -66,20 +70,28 @@ export default function App() {
     });
   }, []);
 
-  const refreshLoans = useCallback(async () => {
-    const [loadedActiveLoans, loadedOverdueLoans] = await Promise.all([
+  const refreshAll = useCallback(async () => {
+    const [loadedBooks, allBooks, loadedActiveLoans, loadedOverdueLoans] = await Promise.all([
+      api.listBooks(searchQueryRef.current),
+      api.listBooks(),
       api.listActiveLoans(),
       api.listOverdueLoans(),
     ]);
+    setBooks(loadedBooks);
+    setTotalBooksCount(allBooks.length);
     setActiveLoans(loadedActiveLoans);
     setOverdueLoans(loadedOverdueLoans);
+    setRecentBorrow((prev) =>
+      prev && !loadedActiveLoans.some((loan) => loan.bookId === prev.bookId) ? null : prev,
+    );
   }, []);
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.listUsers(), api.listActiveLoans(), api.listOverdueLoans()])
-      .then(([loadedUsers, loadedActiveLoans, loadedOverdueLoans]) => {
+    Promise.all([api.listBooks(), api.listUsers(), api.listActiveLoans(), api.listOverdueLoans()])
+      .then(([allBooks, loadedUsers, loadedActiveLoans, loadedOverdueLoans]) => {
         if (!active) return;
+        setTotalBooksCount(allBooks.length);
         setUsers(loadedUsers);
         setActiveLoans(loadedActiveLoans);
         setOverdueLoans(loadedOverdueLoans);
@@ -112,6 +124,36 @@ export default function App() {
     };
   }, [searchQuery, showError]);
 
+  useEffect(() => {
+    const syncLatest = () => {
+      refreshAll().catch((error: unknown) => {
+        showError(error, "データの同期に失敗しました。");
+      });
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.storageArea === window.localStorage) {
+        syncLatest();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        syncLatest();
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("focus", syncLatest);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("focus", syncLatest);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [refreshAll, showError]);
+
   const handleBorrow = useCallback(
     async (bookId: string) => {
       setMessage(null);
@@ -122,14 +164,14 @@ export default function App() {
           borrowedAt: loan.borrowedAt,
           dueDate: loan.dueDate,
         });
-        const [loadedBooks] = await Promise.all([api.listBooks(searchQuery), refreshLoans()]);
-        setBooks(loadedBooks);
+        await refreshAll();
       } catch (error: unknown) {
         setRecentBorrow(null);
         showError(error, "貸出に失敗しました。");
+        await refreshAll().catch(() => {});
       }
     },
-    [refreshLoans, searchQuery, selectedUserId, showError],
+    [refreshAll, selectedUserId, showError],
   );
 
   const handleReturn = useCallback(
@@ -140,13 +182,13 @@ export default function App() {
         if (recentBorrow?.bookId === returnedLoan.bookId) {
           setRecentBorrow(null);
         }
-        const [loadedBooks] = await Promise.all([api.listBooks(searchQuery), refreshLoans()]);
-        setBooks(loadedBooks);
+        await refreshAll();
       } catch (error: unknown) {
         showError(error, "返却に失敗しました。");
+        await refreshAll().catch(() => {});
       }
     },
-    [recentBorrow, refreshLoans, searchQuery, showError],
+    [recentBorrow, refreshAll, showError],
   );
 
   const currentTab = TABS.find((tab) => tab.key === activeTab) ?? TABS[0];
@@ -158,49 +200,54 @@ export default function App() {
   };
 
   return (
-    <main
-      style={{
-        maxWidth: "920px",
-        margin: "32px auto",
-        padding: "0 20px",
-        fontFamily: "system-ui, -apple-system, sans-serif",
-        color: "#1e293b",
-      }}
-    >
-      <header style={{ marginBottom: "24px", borderBottom: "1px solid #e2e8f0", paddingBottom: "16px" }}>
-        <h1 style={{ margin: "0 0 6px", fontSize: "24px" }}>LibFlow — 図書の貸出・返却管理システム</h1>
-        <p style={{ margin: 0, fontSize: "14px", color: "#64748b" }}>
-          蔵書の検索・貸出・返却・延滞管理を1画面で管理します
-        </p>
+    <main className="app-shell">
+      <header className="app-header">
+        <div className="app-brand">
+          <span className="app-brand-mark" aria-hidden="true">
+            LF
+          </span>
+          <div>
+            <h1 className="app-title">LibFlow — 図書の貸出・返却管理システム</h1>
+            <p className="app-subtitle">蔵書の検索・貸出・返却・延滞管理を1画面で管理します</p>
+          </div>
+        </div>
+        <div className="app-summary" aria-label="蔵書サマリー">
+          <div className="app-stat">
+            <span className="app-stat-label">蔵書数</span>
+            <span className="app-stat-value">{totalBooksCount}</span>
+          </div>
+          <div className="app-stat">
+            <span className="app-stat-label">貸出中</span>
+            <span className="app-stat-value">{activeLoans.length}</span>
+          </div>
+          <div className={`app-stat${overdueLoans.length > 0 ? " app-stat-overdue" : ""}`}>
+            <span className="app-stat-label">延滞</span>
+            <span className="app-stat-value">{overdueLoans.length}</span>
+          </div>
+        </div>
       </header>
 
-      <nav
-        aria-label="メインタブ"
-        style={{ display: "flex", gap: "8px", marginBottom: "20px", flexWrap: "wrap" }}
-      >
+      <nav className="app-nav" aria-label="メインタブ">
         {TABS.map((tab) => {
           const isActive = tab.key === activeTab;
+          const count = tabCounts[tab.key];
+          const isOverdueAlert = tab.key === "overdue" && count > 0;
           return (
             <button
               key={tab.key}
               type="button"
+              className={`app-tab-btn${isActive ? " is-active" : ""}`}
               onClick={() => {
                 setMessage(null);
                 setActiveTab(tab.key);
+                void refreshAll().catch((error: unknown) => {
+                  showError(error, "データの同期に失敗しました。");
+                });
               }}
               aria-pressed={isActive}
-              style={{
-                padding: "10px 16px",
-                fontSize: "14px",
-                fontWeight: isActive ? 700 : 500,
-                borderRadius: "8px",
-                border: isActive ? "1px solid #0f766e" : "1px solid #cbd5e1",
-                backgroundColor: isActive ? "#0f766e" : "#ffffff",
-                color: isActive ? "#ffffff" : "#334155",
-                cursor: "pointer",
-              }}
             >
-              {tab.label} ({tabCounts[tab.key]})
+              <span>{tab.label}</span>
+              <span className={`app-tab-count${isOverdueAlert ? " is-alert" : ""}`}>{count}</span>
             </button>
           );
         })}
@@ -208,15 +255,11 @@ export default function App() {
 
       <MessageBanner message={message} />
 
-      <section
-        aria-label={currentTab.label}
-        style={{
-          padding: "24px",
-          borderRadius: "10px",
-          border: "1px solid #e2e8f0",
-          backgroundColor: "#f8fafc",
-        }}
-      >
+      <section className="app-panel" aria-label={currentTab.label}>
+        <div className="app-panel-header">
+          <h2 className="app-panel-title">{currentTab.label}</h2>
+          <p className="app-panel-desc">{currentTab.description}</p>
+        </div>
         {activeTab === "books" ? (
           <div>
             <div className="books-toolbar">
