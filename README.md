@@ -201,6 +201,181 @@ Dùng cổng chưa từng dùng (ví dụ `npx vite --port 47213 --strictPort`) 
 | Q15 | Kiểm tra lại lỗi nhiều tab (NG-1, NG-2) | Làm theo cách tái hiện ở phần "Mục NG", ghi lại đã sửa chưa | |
 | Q16 | `npm run build` | Chạy qua không có lỗi | |
 
+## Kết quả kiểm tra cuối cùng（最終確認結果）(Task 18)
+
+Phần này là kết quả kiểm tra lại sau khi sửa lỗi (Task 17 / Issue #37 / PR #38), được **ghi thêm** vào cuối kết quả Task 16 ở trên. Kết quả Task 16 (52 mục, OK 50, NG 2) được giữ nguyên, không xóa hay sửa.
+
+- Người kiểm tra: Võ Xuân Ngọc（PM）(Task 18 / Issue #39)
+- Nhánh: `feature/39-final-retest`
+- Commit được kiểm tra: `0de0388` (Merge pull request #38)
+- Ngày kiểm tra: 2026-12-25
+
+**Môi trường kiểm tra**
+
+- Trình duyệt: trình duyệt tích hợp của OpenCode (Chromium)
+- Múi giờ của máy: UTC+7
+- Mỗi nhóm kiểm tra dùng một origin (cổng) riêng:
+
+| Nhóm kiểm tra | Origin |
+|---|---|
+| Kiểm tra lại NG-1 / NG-2 | `localhost:47231` |
+| Kiểm tra hồi quy giao diện (UI) | `localhost:5188` |
+| Kiểm tra hồi quy toàn bộ 52 mục | `127.0.0.1:48391` |
+
+- Kiểm tra 52 mục: trước khi khởi động đã xác nhận `localStorage.length === 0`
+- Chỉ xóa 3 khóa của LibFlow (`libflow.books` / `libflow.users` / `libflow.loans`), đã xác nhận `other.app.key` vẫn được giữ
+
+### 1. Kết quả kiểm tra lại của PM
+
+| Hạng mục | Kết quả |
+|---|---|
+| Task 16 (kết quả cũ, giữ nguyên) | 52 mục: OK 50, NG 2 |
+| Task 18 (kiểm tra lại 52 mục) | 52 mục: **OK 52, NG 0, chưa kiểm tra 0** |
+| NG-1 (trả sách ở tab khác thì danh sách ở tab cũ không cập nhật) | Đã xác nhận sửa |
+| NG-2 (mượn sách ở tab khác thì danh sách ở tab cũ không cập nhật) | Đã xác nhận sửa |
+| 8 thao tác trình bày (xem "Các bước demo") | 8/8 OK |
+| `npm run build` | Chạy qua không có lỗi |
+| `npm ci` | 0 lỗ hổng bảo mật (vulnerabilities) |
+
+### 2. Nội dung sửa (Task 17 / Issue #37 / PR #38)
+
+- Đồng bộ trạng thái mượn/trả giữa nhiều tab
+- Lấy dữ liệu mới nhất sau khi mượn/trả bị lỗi
+- Giữ lựa chọn người dùng và điều kiện tìm kiếm
+- Sửa hiển thị tổng số sách ở phần đầu trang (header)
+
+### 3. Kết quả của BE / QA
+
+- Người phụ trách: Tôn Thất Minh Hiếu（ヒエウ, `hieuminh-dev`）
+- Đã nhận báo cáo từ người phụ trách BE / QA rằng việc kiểm tra hoạt động **thành công**
+- Kết quả riêng từng mục Q1〜Q16 của BE / QA: **chưa xác nhận** (chưa nhận được kết quả riêng từng mục). Không suy ra là tất cả OK, nên cột "OK / NG (BE)" trong bảng Q1〜Q16 ở trên vẫn để trống. Kết quả chi tiết sẽ được ghi thêm khi nhận được từ người phụ trách
+- Kết quả kiểm tra bổ sung Q1〜Q16 do **PM** thực hiện được ghi ở bảng riêng trong mục "5. Kiểm tra bổ sung Q1〜Q16 của PM" bên dưới. Đó **không phải** kết quả của BE / QA và không thay thế kết quả độc lập của BE / QA
+
+### 4. Kiểm tra bổ sung và hạn chế
+
+Các mục dưới đây được ghi **riêng**, không nằm trong 52 mục ban đầu và không tính vào tổng kết "OK 52".
+
+| # | Hạng mục | Kết quả |
+|---|---|---|
+| A1 | Sự kiện `storage` | OK (kiểm tra bằng sự kiện thật) |
+| A2 | Sự kiện `focus` | OK (kiểm tra bằng sự kiện thật) |
+| A3 | Sự kiện `visibilitychange` | OK với sự kiện giả lập. Sự kiện thật: **chưa kiểm tra** |
+| A4 | Hiển thị ở độ rộng 768〜1440px | OK |
+| A5 | Hiển thị ở độ rộng 375px | Có hạn chế về hiển thị đã tồn tại từ trước (không phải do lần sửa này) |
+| A6 | favicon | Đã tải được SVG (OK). Hiển thị trên tab trình duyệt: **chưa kiểm tra** |
+
+Ghi chú:
+
+- Kiểm tra qua ranh giới ngày (qua nửa đêm) dùng **ngày giả lập** và **dữ liệu thử**, không phải ngày thật của máy
+- Quan sát nhẹ (không tính NG): khi chọn tab 「延滞リスト」, màu huy hiệu (badge) đổi từ đỏ sang xanh lá (xem "Quan sát về màu badge" bên dưới)
+- Hạn chế ở 375px là vấn đề hiển thị đã có từ trước (xem "Hạn chế hiển thị ở 375px" bên dưới)
+- Vấn đề chưa giải quyết của phần này: hạn chế ở 375px, quan sát màu badge, và các mục chưa kiểm tra (A3 sự kiện thật, favicon trên tab, kết quả độc lập riêng từng mục Q1〜Q16 của BE / QA)
+
+**Kiểm tra bổ sung: tổng số sách và điều kiện tìm kiếm**
+
+Đã xác nhận trên trình duyệt thật. Đây là kiểm tra bổ sung, **không nằm trong 52 mục ban đầu**.
+
+| # | Hạng mục | Kết quả thực tế | Kết quả |
+|---|---|---|---|
+| B1 | Tìm `青山` | Hiển thị 2 cuốn. Tổng số sách ở header vẫn là 10 | OK |
+| B2 | Tìm `zzz` | 0 cuốn. Tổng số sách ở header vẫn là 10 | OK |
+| B3 | Mượn / trả sách | Tổng số sách ở header vẫn là 10 | OK |
+| B4 | Huy hiệu số lượng ở tab | Hiển thị số kết quả tìm kiếm (không phải tổng số sách) | OK |
+| B5 | Giữ điều kiện tìm kiếm và người dùng đã chọn | Được giữ sau khi chuyển tab, mượn thành công, mượn thất bại và đồng bộ giữa các tab | OK |
+
+**Hạn chế hiển thị ở 375px**
+
+Đây là kiểm tra tham khảo **riêng**, không nằm trong 52 mục ban đầu và không tính vào "OK 52". Đã xác nhận cả ở commit `2e97bb0` (ngay trước PR #38). Vì vậy đây là hạn chế hiển thị **đã có từ trước**, không phải lỗi chức năng mới do PR #38.
+
+Cách tái hiện:
+
+1. Đặt độ rộng trình duyệt hoặc iframe là 375px
+2. Mở LibFlow
+3. Mở tab 「本の一覧・検索」
+4. Xem huy hiệu trạng thái và nút 「借りる」
+5. Mở tab 「貸出・返却管理」
+6. Xem mép phải của bảng và nút 「返却」
+7. Mở tab 「延滞リスト」
+
+Kết quả thực tế:
+
+- Chữ của huy hiệu trạng thái và nút 「借りる」 bị xuống dòng theo chiều dọc
+- Bảng ở 「貸出・返却管理」 phải cuộn ngang bên trong bảng
+- Nút 「返却」 bấm được sau khi cuộn ngang
+- Một phần chữ ở 「延滞リスト」 cũng bị xuống dòng theo chiều dọc
+
+**Quan sát về màu badge của tab 「延滞リスト」**
+
+Quan sát nhẹ, không ảnh hưởng chức năng, không tính NG.
+
+Cách tái hiện:
+
+1. Khởi động ở trạng thái có ít nhất 1 khoản quá hạn
+2. Xem huy hiệu số lượng của tab 「延滞リスト」 (màu đỏ)
+3. Chọn tab 「延滞リスト」
+
+Kết quả: huy hiệu đổi từ đỏ sang xanh lá. Nguyên nhân: style của `.is-active .app-tab-count` được ưu tiên hơn `.is-alert`.
+
+### 5. Kiểm tra bổ sung Q1〜Q16 của PM
+
+Đây là kiểm tra bổ sung do **PM** thực hiện cho các mục Q1〜Q16 trong "Danh sách kiểm tra gửi BE / QA". Bảng này **tách riêng** với bảng của BE / QA: cột "OK / NG (BE)" trong bảng đó vẫn để trống, không ghi kết quả của PM vào đó.
+
+- Người kiểm tra: Võ Xuân Ngọc（PM）
+- Ngày kiểm tra: 2026-12-25
+- Commit được kiểm tra: `0de0388`
+- Môi trường: trình duyệt tích hợp của OpenCode (Chromium), `localhost:46821`, UTC+7
+
+**Tổng kết (PM)**
+
+| Hạng mục | Kết quả |
+|---|---|
+| Q1〜Q16 | 16 mục: **OK 16, NG 0, chưa kiểm tra 0** |
+| Q15 (NG-1 / NG-2) | Đã xác nhận sửa |
+| 8 thao tác trình bày (Q10) | 8/8 OK |
+| `npm run build` (Q16) | Chạy qua không có lỗi |
+| Tính nhất quán của dữ liệu | Đã xác nhận |
+
+**Kết quả từng mục (PM)**
+
+| # | Hạng mục kiểm tra | Kết quả (PM) |
+|---|---|---|
+| Q1 | Khởi động lần đầu khi `localStorage` trống | OK |
+| Q2 | Dữ liệu ban đầu | OK |
+| Q3 | Giữ dữ liệu sau khi tải lại | OK |
+| Q4 | Mượn trùng bị từ chối | OK |
+| Q5 | 4 điều kiện từ chối và thứ tự | OK |
+| Q6 | Ngày hạn trả và ngày hôm sau | OK |
+| Q7 | Tính số ngày quá hạn | OK |
+| Q8 | Trả sách 2 lần bị từ chối | OK |
+| Q9 | Giữ lựa chọn người dùng | OK |
+| Q10 | 8 bước demo trong README | OK (8/8) |
+| Q11 | Ngày mượn và hạn 7 ngày | OK |
+| Q12 | Giới hạn 3 cuốn | OK |
+| Q13 | Tìm kiếm | OK |
+| Q14 | Trạng thái và nút | OK |
+| Q15 | Kiểm tra lại lỗi nhiều tab (NG-1, NG-2) | OK (đã xác nhận sửa, chi tiết bên dưới) |
+| Q16 | `npm run build` | OK |
+
+**Chi tiết Q15 (NG-1 / NG-2)**
+
+Đã xác nhận bằng sự kiện `storage` thật (`isTrusted: true`).
+
+| # | Kết quả sau khi sửa |
+|---|---|
+| NG-1 | Trả sách ở tab khác thì dòng ở tab cũ tự biến mất và số lượng được cập nhật |
+| NG-2 | Mượn sách ở tab khác thì sách ở tab cũ tự chuyển sang 「貸出中」 và nút bị vô hiệu hóa |
+
+- Sau khi mượn/trả bị lỗi, màn hình vẫn được cập nhật theo dữ liệu mới nhất
+- Lựa chọn người dùng và điều kiện tìm kiếm được giữ nguyên
+
+**Hạn chế vẫn được giữ nguyên**
+
+- `visibilitychange`: OK với sự kiện giả lập, sự kiện thật chưa kiểm tra
+- favicon: tải được SVG (OK), hiển thị trên tab trình duyệt chưa kiểm tra
+- Hạn chế hiển thị ở 375px (xem phần trên)
+- Quan sát màu badge khi chọn tab 「延滞リスト」 (xem phần trên)
+- Kết quả độc lập riêng từng mục Q1〜Q16 của BE / QA: **chưa xác nhận**. Báo cáo "kiểm tra hoạt động thành công" từ người phụ trách BE / QA không được dùng thay cho kết quả riêng từng mục
+
 ## Vai trò và file phụ trách (theo phân công Discord)
 
 Ứng dụng dùng React + TypeScript (Vite). Mỗi thành viên phụ trách rõ phạm vi file để tránh conflict khi làm song song:
